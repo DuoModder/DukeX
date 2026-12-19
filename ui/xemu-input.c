@@ -383,15 +383,21 @@ static ControllerState *xemu_input_find_sdl_gamepad(SDL_JoystickID instance_id)
 #ifdef CONFIG_IOS
 static int64_t s_ios_last_gamepad_scan_ts;
 static ControllerState *s_ios_touch_controller;
+static ControllerState *s_ios_steam_controller;
+static ControllerState *s_ios_steam_previous_controller;
 static int s_ios_touch_requested_active;
 static unsigned int s_ios_touch_buttons;
 static int s_ios_touch_axis[CONTROLLER_AXIS__COUNT];
+static int s_ios_steam_requested_connected;
+static unsigned int s_ios_steam_buttons;
+static int s_ios_steam_axis[CONTROLLER_AXIS__COUNT];
 static int s_ios_last_logged_active = -1;
 static unsigned int s_ios_last_logged_buttons;
 static int s_ios_last_logged_axis[CONTROLLER_AXIS__COUNT];
 static int64_t s_ios_last_touch_update_log_us;
 
 static void xemu_input_update_ios_touch_controller_state(ControllerState *state);
+static void xemu_input_update_ios_steam_controller_state(ControllerState *state);
 
 void xemu_ios_set_touch_controller_state(int active,
                                          uint32_t buttons,
@@ -443,6 +449,25 @@ void xemu_ios_set_touch_controller_state(int active,
     }
 }
 
+void xemu_ios_set_steam_controller_state(int connected,
+                                         uint32_t buttons,
+                                         int16_t left_trigger,
+                                         int16_t right_trigger,
+                                         int16_t left_x,
+                                         int16_t left_y,
+                                         int16_t right_x,
+                                         int16_t right_y)
+{
+    qatomic_set(&s_ios_steam_buttons, buttons);
+    qatomic_set(&s_ios_steam_axis[CONTROLLER_AXIS_LTRIG], left_trigger);
+    qatomic_set(&s_ios_steam_axis[CONTROLLER_AXIS_RTRIG], right_trigger);
+    qatomic_set(&s_ios_steam_axis[CONTROLLER_AXIS_LSTICK_X], left_x);
+    qatomic_set(&s_ios_steam_axis[CONTROLLER_AXIS_LSTICK_Y], left_y);
+    qatomic_set(&s_ios_steam_axis[CONTROLLER_AXIS_RSTICK_X], right_x);
+    qatomic_set(&s_ios_steam_axis[CONTROLLER_AXIS_RSTICK_Y], right_y);
+    qatomic_set(&s_ios_steam_requested_connected, connected ? 1 : 0);
+}
+
 static void xemu_input_create_ios_touch_controller_if_needed(void)
 {
     if (s_ios_touch_controller) {
@@ -461,8 +486,76 @@ static void xemu_input_create_ios_touch_controller_if_needed(void)
     QTAILQ_INSERT_TAIL(&available_controllers, s_ios_touch_controller, entry);
 }
 
+static void xemu_input_create_ios_steam_controller_if_needed(void)
+{
+    if (s_ios_steam_controller) {
+        return;
+    }
+
+    s_ios_steam_controller = malloc(sizeof(ControllerState));
+    memset(s_ios_steam_controller, 0, sizeof(ControllerState));
+    s_ios_steam_controller->type = INPUT_DEVICE_IOS_TOUCH_CONTROLLER;
+    s_ios_steam_controller->name = "2026 Steam Controller";
+    s_ios_steam_controller->bound = -1;
+    s_ios_steam_controller->peripheral_types[0] = PERIPHERAL_NONE;
+    s_ios_steam_controller->peripheral_types[1] = PERIPHERAL_NONE;
+    s_ios_steam_controller->peripherals[0] = NULL;
+    s_ios_steam_controller->peripherals[1] = NULL;
+    QTAILQ_INSERT_TAIL(&available_controllers, s_ios_steam_controller, entry);
+}
+
+static bool xemu_input_ios_controller_is_available(ControllerState *controller)
+{
+    ControllerState *iter;
+
+    QTAILQ_FOREACH(iter, &available_controllers, entry) {
+        if (iter == controller) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void xemu_input_update_ios_steam_binding(void)
+{
+    if (qatomic_read(&s_ios_steam_requested_connected)) {
+        xemu_input_create_ios_steam_controller_if_needed();
+        if (s_ios_steam_controller->bound != 0) {
+            ControllerState *bound = xemu_input_get_bound(0);
+            if (bound != s_ios_steam_controller) {
+                if (!s_ios_steam_previous_controller) {
+                    s_ios_steam_previous_controller = bound;
+                }
+                xemu_input_bind(0, s_ios_steam_controller, 0);
+                xemu_input_rebind_xmu(0);
+                xemu_ios_input_diagnostic_log("steam_binding bound to port=1");
+            }
+        }
+        return;
+    }
+
+    if (s_ios_steam_controller && s_ios_steam_controller->bound >= 0) {
+        xemu_input_bind(s_ios_steam_controller->bound, NULL, 0);
+        xemu_ios_input_diagnostic_log("steam_binding unbound port=1");
+    }
+
+    ControllerState *previous = s_ios_steam_previous_controller;
+    s_ios_steam_previous_controller = NULL;
+    if (previous && !xemu_input_get_bound(0) &&
+        previous->bound < 0 && xemu_input_ios_controller_is_available(previous)) {
+        xemu_input_bind(0, previous, 0);
+        xemu_input_rebind_xmu(0);
+        xemu_ios_input_diagnostic_log("steam_binding restored controller on port=1");
+    }
+}
+
 static void xemu_input_update_ios_touch_binding(void)
 {
+    if (qatomic_read(&s_ios_steam_requested_connected)) {
+        return;
+    }
+
     if (qatomic_read(&s_ios_touch_requested_active)) {
         xemu_input_create_ios_touch_controller_if_needed();
         ControllerState *bound = xemu_input_get_bound(0);
@@ -642,6 +735,7 @@ void xemu_input_process_sdl_events(const SDL_Event *event)
 {
     if (event->type == SDL_EVENT_GAMEPAD_ADDED) {
 #ifdef CONFIG_IOS
+        xemu_input_update_ios_steam_binding();
         xemu_input_update_ios_touch_binding();
 #endif
 
@@ -751,6 +845,12 @@ void xemu_input_process_sdl_events(const SDL_Event *event)
             if (iter->sdl_joystick_id == event->gdevice.which) {
                 DPRINTF("Device removed: %s\n", iter->name);
 
+#ifdef CONFIG_IOS
+                if (s_ios_steam_previous_controller == iter) {
+                    s_ios_steam_previous_controller = NULL;
+                }
+#endif
+
                 // Disconnect
                 if (iter->bound >= 0) {
 #ifndef CONFIG_IOS
@@ -807,7 +907,11 @@ void xemu_input_update_controller(ControllerState *state)
         xemu_input_update_sdl_controller_state(state);
 #ifdef CONFIG_IOS
     } else if (state->type == INPUT_DEVICE_IOS_TOUCH_CONTROLLER) {
-        xemu_input_update_ios_touch_controller_state(state);
+        if (state == s_ios_steam_controller) {
+            xemu_input_update_ios_steam_controller_state(state);
+        } else {
+            xemu_input_update_ios_touch_controller_state(state);
+        }
 #endif
     }
 
@@ -817,6 +921,7 @@ void xemu_input_update_controller(ControllerState *state)
 void xemu_input_update_controllers(void)
 {
 #ifdef CONFIG_IOS
+    xemu_input_update_ios_steam_binding();
     xemu_input_update_ios_touch_binding();
     xemu_input_retry_gamepad_scan();
 #endif
@@ -983,6 +1088,20 @@ static void xemu_input_update_ios_touch_controller_state(ControllerState *state)
             state->axis[CONTROLLER_AXIS_LSTICK_Y],
             state->axis[CONTROLLER_AXIS_RSTICK_X],
             state->axis[CONTROLLER_AXIS_RSTICK_Y]);
+    }
+}
+
+static void xemu_input_update_ios_steam_controller_state(ControllerState *state)
+{
+    if (!qatomic_read(&s_ios_steam_requested_connected)) {
+        state->buttons = 0;
+        memset(state->axis, 0, sizeof(state->axis));
+        return;
+    }
+
+    state->buttons = qatomic_read(&s_ios_steam_buttons);
+    for (int i = 0; i < CONTROLLER_AXIS__COUNT; i++) {
+        state->axis[i] = qatomic_read(&s_ios_steam_axis[i]);
     }
 }
 #endif

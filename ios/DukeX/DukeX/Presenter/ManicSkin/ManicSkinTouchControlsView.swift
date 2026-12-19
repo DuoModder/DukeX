@@ -357,6 +357,14 @@ final class ManicSkinTouchControlsView: UIView {
             }
             self.updateControllerMode(reason: "controller-disconnect")
         })
+
+        controllerObservers.append(NotificationCenter.default.addObserver(
+            forName: .dukeXSteamControllerConnectionChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.updateControllerMode(reason: "steam-controller-connection")
+        })
     }
 
     private func stopControllerObservers() {

@@ -419,6 +419,15 @@ final class NativeMetalPresenterHost {
                 self?.handleAudioRouteChange(notification)
             }
         )
+        externalScreenObserverTokens.append(
+            center.addObserver(
+                forName: .dukeXSteamMenuRequested,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.exitOverlayView?.toggle()
+            }
+        )
     }
 
     private func removeExternalScreenObservers() {
