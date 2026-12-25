@@ -1,0 +1,126 @@
+name: Build DukeX iOS (Steam Controller)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ steam-controller ]
+
+jobs:
+  ios:
+    name: Build DukeX (iOS)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select Xcode 26+
+        shell: bash
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          if ls -d /Applications/Xcode_26*.app >/dev/null 2>&1; then
+            xcode_path="$(ls -d /Applications/Xcode_26*.app | tail -n 1)"
+          else
+            xcode_path="$(ls -d /Applications/Xcode*.app | tail -n 1)"
+          fi
+          test -n "$xcode_path"
+          sudo xcode-select --switch "$xcode_path/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install host build tools
+        shell: bash
+        run: |
+          brew install meson ninja pkg-config cmake autoconf automake libtool gettext
+          python3 -m pip install --break-system-packages pyyaml distlib || true
+
+      - name: Setup vcpkg
+        id: vcpkg
+        shell: bash
+        run: |
+          VCPKG_DIR="$HOME/vcpkg"
+          if [ ! -d "$VCPKG_DIR" ]; then
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git "$VCPKG_DIR"
+            "$VCPKG_DIR/bootstrap-vcpkg.sh" -disableMetrics
+          fi
+          echo "root=$VCPKG_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Cache vcpkg arm64-ios packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/vcpkg/installed
+            ~/.cache/vcpkg
+          key: ${{ runner.os }}-dukex-vcpkg-arm64-ios-v1
+          restore-keys: |
+            ${{ runner.os }}-dukex-vcpkg-arm64-ios-
+
+      - name: Install vcpkg arm64-ios dependencies
+        shell: bash
+        run: |
+          "${{ steps.vcpkg.outputs.root }}/vcpkg" install \
+            glib pixman zlib libepoxy libpng libsamplerate libpcap \
+            --triplet arm64-ios
+
+      - name: Download MoltenVK
+        id: moltenvk
+        shell: bash
+        run: |
+          mkdir -p "$HOME/moltenvk"
+          cd "$HOME/moltenvk"
+          URL="$(curl -fsSL https://api.github.com/repos/KhronosGroup/MoltenVK/releases/latest | python3 -c 'import sys,json; assets=json.load(sys.stdin)["assets"]; print(next(a["browser_download_url"] for a in assets if a["name"].endswith(".tar") or a["name"].endswith(".tar.gz")))')"
+          echo "Downloading $URL"
+          curl -fsSL -L "$URL" -o moltenvk.tar
+          tar -xf moltenvk.tar
+          MVK_ROOT="$(find "$HOME/moltenvk" -type f -path '*/include/vulkan/vulkan.h' | head -n 1 | sed 's|/include/vulkan/vulkan.h||')"
+          MVK_FW="$(find "$HOME/moltenvk" -type d -path '*ios-arm64/MoltenVK.framework' | head -n 1)"
+          if [ -z "$MVK_FW" ]; then
+            MVK_FW="$(find "$HOME/moltenvk" -type d -name 'MoltenVK.framework' | grep -i ios | head -n 1)"
+          fi
+          echo "MVK_ROOT=$MVK_ROOT"
+          echo "MVK_FW=$MVK_FW"
+          test -n "$MVK_ROOT"
+          test -n "$MVK_FW"
+          echo "root=$MVK_ROOT" >> "$GITHUB_OUTPUT"
+          echo "framework=$MVK_FW" >> "$GITHUB_OUTPUT"
+
+      - name: Build DukeX iOS Core
+        shell: bash
+        env:
+          VCPKG_ROOT: ${{ steps.vcpkg.outputs.root }}
+          MOLTENVK_ROOT: ${{ steps.moltenvk.outputs.root }}
+        run: |
+          ios/scripts/build-core-ios.sh
+
+      - name: Build DukeX iOS App (unsigned)
+        shell: bash
+        env:
+          MOLTENVK_FRAMEWORK: ${{ steps.moltenvk.outputs.framework }}
+        run: |
+          xcodebuild \
+            -project ios/DukeX/DukeX.xcodeproj \
+            -scheme DukeX \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$PWD/build-xcode" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        shell: bash
+        run: |
+          mkdir -p dist/Payload
+          cp -R "$PWD/build-xcode/Build/Products/Release-iphoneos/DukeX.app" dist/Payload/
+          cd dist
+          COPYFILE_DISABLE=1 zip -qry DukeX-Steam-iOS-arm64.ipa Payload
+          ls -lh DukeX-Steam-iOS-arm64.ipa
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DukeX-Steam-iOS-arm64
+          path: dist/DukeX-Steam-iOS-arm64.ipa
+          if-no-files-found: error
