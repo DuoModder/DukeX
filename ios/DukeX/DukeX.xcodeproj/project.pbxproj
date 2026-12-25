@@ -68,6 +68,12 @@
 		J60000000000000000000002 /* ProfileSocialRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = J60000000000000000000012 /* ProfileSocialRows.swift */; };
 		J60000000000000000000003 /* XBLiveEmulatorPresenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = J60000000000000000000013 /* XBLiveEmulatorPresenceService.swift */; };
 		K70000000000000000000001 /* ProfileActivityFeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = K70000000000000000000011 /* ProfileActivityFeedView.swift */; };
+		F26000010000000000000001 /* SteamControllerCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26000020000000000000011 /* SteamControllerCenter.swift */; };
+		F26000010000000000000002 /* SteamGamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26000020000000000000012 /* SteamGamepad.swift */; };
+		F26000010000000000000003 /* SteamGamepadBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26000020000000000000013 /* SteamGamepadBridge.swift */; };
+		F26000010000000000000004 /* SteamLizardGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26000020000000000000014 /* SteamLizardGuard.swift */; };
+		F26000010000000000000005 /* SteamVirtualGamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26000020000000000000015 /* SteamVirtualGamepad.swift */; };
+		F26000010000000000000006 /* SteamControllerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26000020000000000000016 /* SteamControllerSession.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -138,6 +144,12 @@
 		J60000000000000000000012 /* ProfileSocialRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSocialRows.swift; sourceTree = "<group>"; };
 		J60000000000000000000013 /* XBLiveEmulatorPresenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XBLiveEmulatorPresenceService.swift; sourceTree = "<group>"; };
 		K70000000000000000000011 /* ProfileActivityFeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileActivityFeedView.swift; sourceTree = "<group>"; };
+		F26000020000000000000011 /* SteamControllerCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteamControllerCenter.swift; sourceTree = "<group>"; };
+		F26000020000000000000012 /* SteamGamepad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteamGamepad.swift; sourceTree = "<group>"; };
+		F26000020000000000000013 /* SteamGamepadBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteamGamepadBridge.swift; sourceTree = "<group>"; };
+		F26000020000000000000014 /* SteamLizardGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteamLizardGuard.swift; sourceTree = "<group>"; };
+		F26000020000000000000015 /* SteamVirtualGamepad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteamVirtualGamepad.swift; sourceTree = "<group>"; };
+		F26000020000000000000016 /* SteamControllerSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteamControllerSession.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -168,6 +180,7 @@
 				D10000000000000000000130 /* Library */,
 				D10000000000000000000140 /* Presenter */,
 				D10000000000000000000150 /* Services */,
+				F26000030000000000000001 /* SteamController */,
 				I50000000000000000000102 /* Vendor */,
 				D10000000000000000000160 /* Resources */,
 			);
@@ -426,6 +439,27 @@
 				path = ManicSkin;
 				sourceTree = "<group>";
 			};
+		F26000030000000000000001 /* SteamController */ = {
+			isa = PBXGroup;
+			children = (
+				F26000030000000000000002 /* Kit */,
+				F26000020000000000000016 /* SteamControllerSession.swift */,
+			);
+			path = SteamController;
+			sourceTree = "<group>";
+		};
+		F26000030000000000000002 /* Kit */ = {
+			isa = PBXGroup;
+			children = (
+				F26000020000000000000011 /* SteamControllerCenter.swift */,
+				F26000020000000000000012 /* SteamGamepad.swift */,
+				F26000020000000000000013 /* SteamGamepadBridge.swift */,
+				F26000020000000000000014 /* SteamLizardGuard.swift */,
+				F26000020000000000000015 /* SteamVirtualGamepad.swift */,
+			);
+			path = Kit;
+			sourceTree = "<group>";
+		};
 			D10000000000000000000150 /* Services */ = {
 				isa = PBXGroup;
 			children = (
@@ -652,6 +686,12 @@
 					I50000000000000000000003 /* DukeXZipArchive.m in Sources */,
 					I50000000000000000000004 /* miniz.c in Sources */,
 					A10000000000000000000007 /* EarlyMetalDiagnostics.m in Sources */,
+					F26000010000000000000001 /* SteamControllerCenter.swift in Sources */,
+					F26000010000000000000002 /* SteamGamepad.swift in Sources */,
+					F26000010000000000000003 /* SteamGamepadBridge.swift in Sources */,
+					F26000010000000000000004 /* SteamLizardGuard.swift in Sources */,
+					F26000010000000000000005 /* SteamVirtualGamepad.swift in Sources */,
+					F26000010000000000000006 /* SteamControllerSession.swift in Sources */,
 				);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
