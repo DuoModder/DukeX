@@ -87,7 +87,7 @@ final class SteamVirtualGamepad {
     }
 
     private func push(_ state: SteamGamepadState) {
-        guard let virtual, !connecting else { return }
+        guard #available(iOS 17.0, *), let virtual, !connecting else { return }
         func hold(_ button: SteamGamepadButton, _ name: String) {
             virtual.setValue(state.isPressed(button) ? 1 : 0, forButtonElement: name)
         }
