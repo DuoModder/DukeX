@@ -160,6 +160,14 @@ void xemu_ios_set_touch_controller_state(int active,
                                          int16_t left_y,
                                          int16_t right_x,
                                          int16_t right_y);
+void xemu_ios_set_steam_controller_state(int connected,
+                                         uint32_t buttons,
+                                         int16_t left_trigger,
+                                         int16_t right_trigger,
+                                         int16_t left_x,
+                                         int16_t left_y,
+                                         int16_t right_x,
+                                         int16_t right_y);
 #endif
 
 #ifdef __cplusplus

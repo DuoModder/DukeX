@@ -112,12 +112,13 @@ final class ManicSkinVirtualControllerBridge {
     }
 
     func hasPhysicalControllerConnected() -> Bool {
-        GCController.controllers().contains { controller in
-            if isVirtualController(controller) {
-                return false
+        SteamControllerSession.shared.isConnected ||
+            GCController.controllers().contains { controller in
+                if isVirtualController(controller) {
+                    return false
+                }
+                return controller.extendedGamepad != nil || controller.microGamepad != nil
             }
-            return controller.extendedGamepad != nil || controller.microGamepad != nil
-        }
     }
 
     func isManagedVirtualController(_ controller: GCController) -> Bool {

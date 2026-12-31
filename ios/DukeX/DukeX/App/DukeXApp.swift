@@ -12,6 +12,7 @@ struct DukeXApp: App {
     init() {
         MetalDiagnostics.configurePerformanceHUD()
         _ = GameControllerBootstrap.shared
+        SteamControllerSession.shared.start()
     }
 
     var body: some Scene {

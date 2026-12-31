@@ -44,7 +44,7 @@
 	<key>GCSupportsGameMode</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>DukeX uses Bluetooth to read connected game controller battery information.</string>
+	<string>DukeX uses Bluetooth to read connected game controller battery information and connect the 2026 Steam Controller.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>DukeX uses Bluetooth to read connected game controller battery information.</string>
 	<key>NSCameraUsageDescription</key>
